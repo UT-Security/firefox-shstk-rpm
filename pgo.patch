@@ -1,7 +1,7 @@
-diff -up firefox-162.0/build/moz.configure/lto-pgo.configure.pgo firefox-162.0/build/moz.configure/lto-pgo.configure
---- firefox-162.0/build/moz.configure/lto-pgo.configure.pgo	2026-11-17 17:49:33.000000000 +0100
-+++ firefox-162.0/build/moz.configure/lto-pgo.configure	2026-12-04 10:37:40.991794883 +0100
-@@ -100,12 +100,16 @@ def pgo_profile_path(path, pgo_use, prof
+diff -up firefox-163.0/build/moz.configure/lto-pgo.configure.pgo firefox-163.0/build/moz.configure/lto-pgo.configure
+--- firefox-163.0/build/moz.configure/lto-pgo.configure.pgo
++++ firefox-163.0/build/moz.configure/lto-pgo.configure
+@@ -100,12 +100,16 @@
  
  @depends(
      "--enable-profile-use",
@@ -19,7 +19,7 @@ diff -up firefox-162.0/build/moz.configure/lto-pgo.configure.pgo firefox-162.0/b
      if not profile_use:
          return None
  
-@@ -149,7 +153,7 @@ def pgo_flags(
+@@ -149,7 +153,7 @@
          return namespace(
              gen_cflags=["-fprofile-generate"],
              gen_ldflags=["-fprofile-generate"],
@@ -28,19 +28,19 @@ diff -up firefox-162.0/build/moz.configure/lto-pgo.configure.pgo firefox-162.0/b
              use_ldflags=["-fprofile-use"],
          )
  
-diff -up firefox-162.0/build/pgo/profileserver.py.pgo firefox-162.0/build/pgo/profileserver.py
---- firefox-162.0/build/pgo/profileserver.py.pgo	2026-12-02 21:31:21.000000000 +0100
-+++ firefox-162.0/build/pgo/profileserver.py	2026-12-04 10:39:17.724554101 +0100
-@@ -16,7 +16,7 @@ import time
- from urllib.parse import parse_qs
+diff -up firefox-163.0/build/pgo/profileserver.py.pgo firefox-163.0/build/pgo/profileserver.py
+--- firefox-163.0/build/pgo/profileserver.py.pgo
++++ firefox-163.0/build/pgo/profileserver.py
+@@ -14,7 +14,7 @@
+ import time
  
  import mozcrash
 -from mozbuild.base import BinaryNotFoundException, MozbuildObject
 +from mozbuild.base import BinaryNotFoundException, MozbuildObject, BuildEnvironmentNotFoundException
  from mozfile import TemporaryDirectory, json
- from mozhttpd import MozHttpd
  from mozprofile import FirefoxProfile, Preferences
-@@ -341,9 +341,22 @@ if __name__ == "__main__":
+ from mozprofile.permissions import ServerLocations
+@@ -245,9 +245,22 @@
      locations = ServerLocations()
      locations.add_host(host="127.0.0.1", port=PORT, options="primary,privileged")
  
@@ -66,10 +66,10 @@ diff -up firefox-162.0/build/pgo/profileserver.py.pgo firefox-162.0/build/pgo/pr
  
      with TemporaryDirectory() as profilePath:
          # TODO: refactor this into mozprofile
-diff -up firefox-162.0/gfx/2d/moz.build.pgo firefox-162.0/gfx/2d/moz.build
---- firefox-162.0/gfx/2d/moz.build.pgo	2026-11-17 17:49:37.000000000 +0100
-+++ firefox-162.0/gfx/2d/moz.build	2026-12-04 10:37:40.992171783 +0100
-@@ -146,11 +146,11 @@ if CONFIG["INTEL_ARCHITECTURE"]:
+diff -up firefox-163.0/gfx/2d/moz.build.pgo firefox-163.0/gfx/2d/moz.build
+--- firefox-163.0/gfx/2d/moz.build.pgo
++++ firefox-163.0/gfx/2d/moz.build
+@@ -146,11 +146,11 @@
      DEFINES["USE_SSE2"] = True
      # The file uses SSE2 intrinsics, so it needs special compile flags on some
      # compilers.
@@ -83,10 +83,10 @@ diff -up firefox-162.0/gfx/2d/moz.build.pgo firefox-162.0/gfx/2d/moz.build
      SOURCES["SwizzleSSE2.cpp"].flags += CONFIG["SSE2_FLAGS"]
      SOURCES["SwizzleSSSE3.cpp"].flags += CONFIG["SSSE3_FLAGS"]
  
-diff -up firefox-162.0/gfx/skia/generate_mozbuild.py.pgo firefox-162.0/gfx/skia/generate_mozbuild.py
---- firefox-162.0/gfx/skia/generate_mozbuild.py.pgo	2026-11-17 17:49:37.000000000 +0100
-+++ firefox-162.0/gfx/skia/generate_mozbuild.py	2026-12-04 10:37:40.992376785 +0100
-@@ -53,8 +53,8 @@ if CONFIG['MOZ_WIDGET_TOOLKIT'] == 'wind
+diff -up firefox-163.0/gfx/skia/generate_mozbuild.py.pgo firefox-163.0/gfx/skia/generate_mozbuild.py
+--- firefox-163.0/gfx/skia/generate_mozbuild.py.pgo
++++ firefox-163.0/gfx/skia/generate_mozbuild.py
+@@ -54,8 +54,8 @@
  if CONFIG['INTEL_ARCHITECTURE']:
      SOURCES['skia/modules/skcms/skcms.cc'].flags += ['-DSKCMS_DISABLE_SKX']
      skia_ssse3_flags = ['-Dskvx=skvx_ssse3', '-mssse3']
@@ -97,10 +97,10 @@ diff -up firefox-162.0/gfx/skia/generate_mozbuild.py.pgo firefox-162.0/gfx/skia/
      SOURCES['skia/src/core/SkBitmapProcState_opts_ssse3.cpp'].flags += skia_ssse3_flags
      SOURCES['skia/src/core/SkBlitMask_opts_ssse3.cpp'].flags += skia_ssse3_flags
      SOURCES['skia/src/core/SkSwizzler_opts_ssse3.cpp'].flags += ['-Dskvx=skvx_ssse3']
-diff -up firefox-162.0/gfx/skia/moz.build.pgo firefox-162.0/gfx/skia/moz.build
---- firefox-162.0/gfx/skia/moz.build.pgo	2026-11-17 17:49:37.000000000 +0100
-+++ firefox-162.0/gfx/skia/moz.build	2026-12-04 10:37:40.992527994 +0100
-@@ -605,8 +605,8 @@ if CONFIG['MOZ_WIDGET_TOOLKIT'] == 'wind
+diff -up firefox-163.0/gfx/skia/moz.build.pgo firefox-163.0/gfx/skia/moz.build
+--- firefox-163.0/gfx/skia/moz.build.pgo
++++ firefox-163.0/gfx/skia/moz.build
+@@ -605,8 +605,8 @@
  if CONFIG['INTEL_ARCHITECTURE']:
      SOURCES['skia/modules/skcms/skcms.cc'].flags += ['-DSKCMS_DISABLE_SKX']
      skia_ssse3_flags = ['-Dskvx=skvx_ssse3', '-mssse3']
@@ -111,10 +111,10 @@ diff -up firefox-162.0/gfx/skia/moz.build.pgo firefox-162.0/gfx/skia/moz.build
      SOURCES['skia/src/core/SkBitmapProcState_opts_ssse3.cpp'].flags += skia_ssse3_flags
      SOURCES['skia/src/core/SkBlitMask_opts_ssse3.cpp'].flags += skia_ssse3_flags
      SOURCES['skia/src/core/SkSwizzler_opts_ssse3.cpp'].flags += ['-Dskvx=skvx_ssse3']
-diff -up firefox-162.0/toolkit/components/terminator/nsTerminator.cpp.pgo firefox-162.0/toolkit/components/terminator/nsTerminator.cpp
---- firefox-162.0/toolkit/components/terminator/nsTerminator.cpp.pgo	2026-11-17 17:50:22.000000000 +0100
-+++ firefox-162.0/toolkit/components/terminator/nsTerminator.cpp	2026-12-04 10:37:40.992692038 +0100
-@@ -406,6 +406,11 @@ void nsTerminator::StartWatchdog() {
+diff -up firefox-163.0/toolkit/components/terminator/nsTerminator.cpp.pgo firefox-163.0/toolkit/components/terminator/nsTerminator.cpp
+--- firefox-163.0/toolkit/components/terminator/nsTerminator.cpp.pgo
++++ firefox-163.0/toolkit/components/terminator/nsTerminator.cpp
+@@ -406,6 +406,11 @@
    }
  #endif
  

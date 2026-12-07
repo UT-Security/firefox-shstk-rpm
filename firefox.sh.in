@@ -50,17 +50,17 @@ esac
 
 MOZ_FIREFOX_FILE="firefox"
 
-if [ ! -r $MOZ_LIB_DIR/firefox/$MOZ_FIREFOX_FILE ]; then
-    if [ ! -r $SECONDARY_LIB_DIR/firefox/$MOZ_FIREFOX_FILE ]; then
-	echo "Error: $MOZ_LIB_DIR/firefox/$MOZ_FIREFOX_FILE not found"
+if [ ! -r $MOZ_LIB_DIR/firefox-shstk/$MOZ_FIREFOX_FILE ]; then
+    if [ ! -r $SECONDARY_LIB_DIR/firefox-shstk/$MOZ_FIREFOX_FILE ]; then
+	echo "Error: $MOZ_LIB_DIR/firefox-shstk/$MOZ_FIREFOX_FILE not found"
 	if [ -d $SECONDARY_LIB_DIR ]; then
-	    echo "       $SECONDARY_LIB_DIR/firefox/$MOZ_FIREFOX_FILE not found"
+	    echo "       $SECONDARY_LIB_DIR/firefox-shstk/$MOZ_FIREFOX_FILE not found"
 	fi
 	exit 1
     fi
     MOZ_LIB_DIR="$SECONDARY_LIB_DIR"
 fi
-MOZ_DIST_BIN="$MOZ_LIB_DIR/firefox"
+MOZ_DIST_BIN="$MOZ_LIB_DIR/firefox-shstk"
 MOZ_LANGPACKS_DIR="$MOZ_DIST_BIN/langpacks"
 if [ -d "$HOME/.mozilla" ]; then
   MOZ_CONFIG_DIR="$HOME/.mozilla"
@@ -74,7 +74,12 @@ GETENFORCE_FILE="/usr/sbin/getenforce"
 ##
 ## Set MOZ_APP_LAUNCHER for gnome-session
 ##
-export MOZ_APP_LAUNCHER="/__PREFIX__/bin/firefox"
+export MOZ_APP_LAUNCHER="/__PREFIX__/bin/firefox-shstk"
+
+##
+## Enable CET shadow stacks for Firefox and its child processes
+##
+export GLIBC_TUNABLES="glibc.cpu.hwcaps=SHSTK${GLIBC_TUNABLES:+:$GLIBC_TUNABLES}"
 
 ##
 ## We want Firefox to use Openh264 provided by Fedora.
@@ -186,6 +191,13 @@ export NSS_SSL_CBC_RANDOM_IV
 if [ -z "$MOZ_APP_REMOTINGNAME" ]
 then
   export MOZ_APP_REMOTINGNAME=__APP_NAME__
+fi
+
+# MOZ_DBUS_APP_NAME keeps the D-Bus names (remote control and the GNOME search
+# provider) separate from Fedora's firefox package
+if [ -z "$MOZ_DBUS_APP_NAME" ]
+then
+  export MOZ_DBUS_APP_NAME=firefox_shstk
 fi
 
 # Flatpak specific environment variables

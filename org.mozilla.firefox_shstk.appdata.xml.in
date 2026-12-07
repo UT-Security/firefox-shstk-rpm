@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Copyright 2019 Firefox contributors -->
 <component type="desktop-application">
-  <id>org.mozilla.firefox</id>
+  <id>org.mozilla.firefox_shstk</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <name>Firefox</name>
+  <name>Firefox (shadow stack)</name>
   <summary>Web Browser</summary>
   <summary xml:lang="ca">Navegador web</summary>
   <summary xml:lang="cs">Webový prohlížeč</summary>
@@ -45,9 +45,9 @@
   <url type="bugtracker">https://bugzilla.mozilla.org/</url>
   <url type="help">https://support.mozilla.org/</url>
   <translation type="gettext">firefox</translation>
-  <launchable type="desktop-id">org.mozilla.firefox.desktop</launchable>
+  <launchable type="desktop-id">org.mozilla.firefox_shstk.desktop</launchable>
   <provides>
-    <id>firefox.desktop</id>
+    <id>firefox-shstk.desktop</id>
   </provides>
   <screenshots>
     <screenshot type="default">https://raw.githubusercontent.com/hughsie/fedora-appstream/master/screenshots-extra/firefox/a.png</screenshot>

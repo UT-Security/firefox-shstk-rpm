@@ -23,7 +23,9 @@ ExcludeArch: i686
 
 %global use_pipewire_camera 1
 
-%global system_nss        1
+# The in-tree NSS and NSPR are patched to be marked as compatible with CET
+# shadow stacks.
+%global system_nss        0
 %global system_libevent   1
 %global build_with_asan   0
 %ifarch x86_64 %{ix86}
@@ -70,8 +72,10 @@ ExcludeArch: i686
 %endif
 
 %global system_ffi        1
+# The in-tree libaom and libvpx are patched to be marked as compatible with CET
+# shadow stacks.
 %global system_av1        0
-%global system_libvpx     1
+%global system_libvpx     0
 %global system_jpeg       1
 %global system_pixman     1
 %global system_webp       1
@@ -149,14 +153,15 @@ ExcludeArch: i686
 %global nss_build_version %{nss_version}
 %endif
 
-%global mozappdir     %{_libdir}/firefox
+%global mozappdir     %{_libdir}/%{name}
 %global mozappdirdev  %{_libdir}/firefox-devel-%{version}
 %global langpackdir   %{mozappdir}/langpacks
 %global tarballdir    firefox-%{version}
 
 %global official_branding       1
 
-%bcond_without langpacks
+# There is no Fedora langpacks tarball for this version.
+%bcond_with langpacks
 
 %if %{with langpacks}
 %bcond_without langpacks_subpkg
@@ -187,10 +192,12 @@ ExcludeArch: i686
 # for https://bugzilla.redhat.com/show_bug.cgi?id=2184553
 %global _package_note_status 0
 
-Summary:        Mozilla Firefox Web browser
-Name:           firefox
-Version:        162.0
-Release:        1%{?dist}
+%global pre_version b1
+
+Summary:        Mozilla Firefox Web browser with CET shadow stacks enabled
+Name:           firefox-shstk
+Version:        163.0
+Release:        0.1.%{pre_version}%{?dist}
 URL:            https://www.mozilla.org/firefox/
 # Automatically converted from old format: MPLv1.1 or GPLv2+ or LGPLv2+ - review is highly recommended.
 License:        LicenseRef-Callaway-MPLv1.1 OR GPL-2.0-or-later OR LicenseRef-Callaway-LGPLv2+
@@ -217,7 +224,7 @@ Source30:       firefox-x11.sh.in
 Source31:       firefox-x11.desktop
 Source32:       node-stdout-nonblocking-wrapper
 Source33:       firefox.appdata.xml.in
-Source34:       org.mozilla.firefox.search-provider.ini
+Source34:       org.mozilla.firefox_shstk.search-provider.ini
 Source35:       google-loc-api-key
 Source38:       print_results
 Source39:       print-errors
@@ -227,9 +234,9 @@ Source42:       psummary
 Source43:       print_failures
 Source44:       print-error-reftest
 Source45:       run-wayland-compositor
-Source46:       org.mozilla.firefox.SearchProvider.service
-Source47:       org.mozilla.firefox.desktop
-Source48:       org.mozilla.firefox.appdata.xml.in
+Source46:       org.mozilla.firefox_shstk.SearchProvider.service
+Source47:       org.mozilla.firefox_shstk.desktop
+Source48:       org.mozilla.firefox_shstk.appdata.xml.in
 Source49:       wasi.patch.template
 # Created by:
 #git clone --recursive https://github.com/WebAssembly/wasi-sdk.git --depth 1 --branch wasi-sdk-30 wasi-sdk-30
@@ -266,6 +273,23 @@ Patch602:        mozilla-1516803.patch
 Patch603:        firefox-gcc-always-inline.patch
 Patch604:        0001-Bug-2085342-Hash-the-little-endian-ICU-data-in-icu_d.patch
 Patch605:        pgo-simple-programs-2.patch
+# Don't fail the training run when a benchmark times out on slow builders
+Patch606:        pgo-benchmark-timeout.patch
+
+# CET shadow stack patches
+# libvpx e0e24648d404: x86_64: Add CET SHSTK ELF note for asm files
+Patch900:        shstk-libvpx-cet-note.patch
+# libaom 9e669d987191: x86_64: Add CET SHSTK ELF note for asm files
+Patch901:        shstk-libaom-cet-note.patch
+# NSS D345385 (bug 2096626): include cet.h in the x86_64 assembly files
+Patch902:        shstk-nss-cet-note.patch
+# NSPR 902baf1520bd (bug 1496426): use GCC atomic builtins for Linux x86/x86_64
+Patch903:        shstk-nspr-gcc-atomics.patch
+# Allow map_shadow_stack in the sandboxed processes
+Patch904:        shstk-sandbox-map-shadow-stack.patch
+# Bug 2102461: unwind the main shadow stack before switching to a continuation
+# stack in the exception tail
+Patch905:        shstk-jit-exit-unwind.patch
 
 %if %{?system_nss}
 BuildRequires:  pkgconfig(nspr) >= %{nspr_version}
@@ -340,9 +364,9 @@ BuildRequires:  icu
 Requires:       mozilla-filesystem
 Requires:       (mozilla-openh264 >= 2.1.1 if openh264)
 %if %{with langpacks_subpkg}
-Recommends:     firefox-langpacks = %{version}-%{release}
+Recommends:     %{name}-langpacks = %{version}-%{release}
 %else
-Obsoletes:      firefox-langpacks < %{version}-%{release}
+Obsoletes:      %{name}-langpacks < %{version}-%{release}
 %endif
 Recommends:     ffmpeg-free
 Recommends:     libva
@@ -452,15 +476,14 @@ Recommends:     speech-dispatcher-utils
 BuildRequires:  compiler-rt
 %endif
 
-Obsoletes:      mozilla <= 37:1.7.13
 Provides:       webclient
-
-Obsoletes:  firefox-wayland < %{version}-%{release}
-Obsoletes:  firefox-x11 <  %{version}-%{release}
 
 %description
 Mozilla Firefox is an open-source web browser, designed for standards
 compliance, performance and portability.
+
+This build enables Intel CET shadow stacks, including in the JavaScript and
+WebAssembly JITs, and installs alongside Fedora's firefox package.
 
 %if %{with langpacks_subpkg}
 %package langpacks
@@ -477,7 +500,8 @@ and translations langpack add-ons.
 %global moz_debug_prefix %{_prefix}/lib/debug
 %global moz_debug_dir %{moz_debug_prefix}%{mozappdir}
 %global uname_m %(uname -m)
-%global symbols_file_name %{name}-%{version}.en-US.%{_os}-%{uname_m}.crashreporter-symbols.zip
+# Named after the application name, which is still firefox.
+%global symbols_file_name firefox-%{version}.en-US.%{_os}-%{uname_m}.crashreporter-symbols.zip
 %global symbols_file_path %{moz_debug_dir}/%{symbols_file_name}
 %global _find_debuginfo_opts %{limit_build -m 32768} -p %{symbols_file_path} -o debugcrashreporter.list
 %global crashreporter_pkg_name mozilla-crashreporter-%{name}-debuginfo
@@ -509,7 +533,7 @@ This package contains results of tests executed during build.
 %prep
 %setup -q -n %{tarballdir}
 %if %{with wasi_sdk}
-%setup -q -T -D -a 50
+%setup -q -T -D -a 50 -n %{tarballdir}
 %endif
 
 # Build patches, can't change backup suffix from default because during build
@@ -545,10 +569,19 @@ patch -p1 -b --suffix .wasi < wasi.patch
 %patch -P600 -p1 -b .pgo
 %patch -P602 -p1 -b .1516803
 %endif
+%patch -P606 -p1 -b .pgo-benchmark-timeout
 %endif
 %patch -P603 -p1 -b .inline
 %patch -P604 -p1 -b .0001-Bug-2085342-Hash-the-little-endian-ICU-data-in-icu-d
 %patch -P605 -p1 -b .pgo-simple-programs
+
+# CET shadow stack patches
+%patch -P900 -p1 -b .shstk-libvpx-cet-note
+%patch -P901 -p1 -b .shstk-libaom-cet-note
+%patch -P902 -p1 -b .shstk-nss-cet-note
+%patch -P903 -p1 -b .shstk-nspr-gcc-atomics
+%patch -P904 -p1 -b .shstk-sandbox-map-shadow-stack
+%patch -P905 -p1 -b .shstk-jit-exit-unwind
 
 rm -f .mozconfig
 cp %{SOURCE10} .mozconfig
@@ -562,6 +595,9 @@ cp %{SOURCE35} google-loc-api-key
 
 echo "ac_add_options --prefix=\"%{_prefix}\"" >> .mozconfig
 echo "ac_add_options --libdir=\"%{_libdir}\"" >> .mozconfig
+
+# Make the JavaScript and WebAssembly JITs compatible with CET shadow stacks
+echo "ac_add_options --enable-js-hardware-shadow-stack" >> .mozconfig
 
 %if %{?system_nss}
 echo "ac_add_options --with-system-nspr" >> .mozconfig
@@ -804,8 +840,8 @@ MOZ_OPT_FLAGS=$(echo "$MOZ_OPT_FLAGS" | sed -e 's/-fexceptions//')
 # See also https://fedoraproject.org/wiki/Changes/Harden_All_Packages
 # Workaround for mozbz#1531309
 MOZ_OPT_FLAGS=$(echo "$MOZ_OPT_FLAGS" | sed -e 's/-Werror=format-security//')
-# Bug 2458184 - Drop -fcf-protection flag during Firefox builds
-MOZ_OPT_FLAGS=$(echo "$MOZ_OPT_FLAGS" | sed -e 's/-fcf-protection//')
+# Keep -fcf-protection, unlike Fedora's firefox package (rhbz#2458184), so that
+# all objects are marked as compatible with CET shadow stacks.
 # More Fedora specific build flags
 MOZ_OPT_FLAGS="$MOZ_OPT_FLAGS -fpermissive"
 %if %{?debug_build}
@@ -842,6 +878,8 @@ MOZ_OPT_FLAGS="$MOZ_OPT_FLAGS -DNSS_PKCS11_3_0_STRICT"
 
 echo "export CFLAGS=\"$MOZ_OPT_FLAGS\"" >> .mozconfig
 echo "export CXXFLAGS=\"$MOZ_OPT_FLAGS\"" >> .mozconfig
+# Defines __CET__ for the .S files, so that they include the CET notes.
+echo "export ASFLAGS=\"$MOZ_OPT_FLAGS\"" >> .mozconfig
 echo "export LDFLAGS=\"$MOZ_LINK_FLAGS\"" >> .mozconfig
 
 %if %{with build_with_clang}
@@ -929,6 +967,10 @@ EOF
 
 DESTDIR=%{buildroot} make -C objdir install
 
+# Install into %{mozappdir} instead of %{_libdir}/firefox, so that this package
+# can be installed alongside Fedora's firefox package.
+mv %{buildroot}%{_libdir}/firefox %{buildroot}%{mozappdir}
+
 mkdir -p %{buildroot}{%{_libdir},%{_bindir},%{_datadir}/applications}
 
 %if %{gnome_shell_search_provider}
@@ -943,16 +985,16 @@ desktop-file-install --dir %{buildroot}%{_datadir}/applications %{SOURCE47}
 
 # set up the firefox start script
 rm -rf %{buildroot}%{_bindir}/firefox
-sed -e 's,/__PREFIX__,%{_prefix},g' -e 's,__APP_NAME__,org.mozilla.firefox,g' %{SOURCE21} > %{buildroot}%{_bindir}/firefox
-chmod 755 %{buildroot}%{_bindir}/firefox
+sed -e 's,/__PREFIX__,%{_prefix},g' -e 's,__APP_NAME__,org.mozilla.firefox_shstk,g' %{SOURCE21} > %{buildroot}%{_bindir}/%{name}
+chmod 755 %{buildroot}%{_bindir}/%{name}
 
 %if 0%{?flatpak}
-sed -i -e 's|%FLATPAK_ENV_VARS%|export TMPDIR="$XDG_CACHE_HOME/tmp"|' %{buildroot}%{_bindir}/firefox
+sed -i -e 's|%FLATPAK_ENV_VARS%|export TMPDIR="$XDG_CACHE_HOME/tmp"|' %{buildroot}%{_bindir}/%{name}
 %else
-sed -i -e 's|%FLATPAK_ENV_VARS%||' %{buildroot}%{_bindir}/firefox
+sed -i -e 's|%FLATPAK_ENV_VARS%||' %{buildroot}%{_bindir}/%{name}
 %endif
 
-install -p -D -m 644 %{SOURCE23} %{buildroot}%{_mandir}/man1/firefox.1
+install -p -D -m 644 %{SOURCE23} %{buildroot}%{_mandir}/man1/%{name}.1
 
 rm -f %{buildroot}/%{mozappdir}/firefox-config
 rm -f %{buildroot}/%{mozappdir}/update-settings.ini
@@ -961,13 +1003,13 @@ rm -f %{buildroot}/%{mozappdir}/firefox-bin
 for s in 16 22 24 32 48 256; do
     mkdir -p %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps
     cp -p browser/branding/official/default${s}.png \
-          %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/firefox.png
+          %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/%{name}.png
 done
 
 # Install hight contrast icon
 mkdir -p %{buildroot}%{_datadir}/icons/hicolor/symbolic/apps
 cp -p %{SOURCE25} \
-      %{buildroot}%{_datadir}/icons/hicolor/symbolic/apps
+      %{buildroot}%{_datadir}/icons/hicolor/symbolic/apps/%{name}-symbolic.svg
 
 echo > %{name}.lang
 %if %{with langpacks}
@@ -1073,7 +1115,7 @@ sed -e "s/__NAME__/%(source /etc/os-release; echo ${NAME})/" \
 mkdir -p %{buildroot}%{_datadir}/metainfo
 sed -e "s/__VERSION__/%{version}/" \
     -e "s/__DATE__/$(date '+%F')/" \
-    %{SOURCE48} > %{buildroot}%{_datadir}/metainfo/org.mozilla.firefox.appdata.xml
+    %{SOURCE48} > %{buildroot}%{_datadir}/metainfo/org.mozilla.firefox_shstk.appdata.xml
 
 # Remove copied libraries to speed up build
 rm -f %{buildroot}%{mozappdirdev}/sdk/lib/libmozjs.so
@@ -1128,14 +1170,14 @@ fi
 %else
 %files -f %{name}.lang
 %endif
-%{_bindir}/firefox
+%{_bindir}/%{name}
 %{mozappdir}/firefox
 %doc %{_mandir}/man1/*
 %dir %{_sysconfdir}/%{name}
 %dir %{_sysconfdir}/%{name}/*
 %dir %{_datadir}/mozilla/extensions/*
 %dir %{_libdir}/mozilla/extensions/*
-%{_datadir}/applications/org.mozilla.firefox.desktop
+%{_datadir}/applications/org.mozilla.firefox_shstk.desktop
 %if %{gnome_shell_search_provider}
 %{_datadir}/dbus-1/services/*
 %{_datadir}/gnome-shell/search-providers/*.ini
@@ -1159,13 +1201,13 @@ fi
 %{_libdir}/libnss3.so
 %{_libdir}/libnssckbi.so
 %endif
-%{_datadir}/icons/hicolor/16x16/apps/firefox.png
-%{_datadir}/icons/hicolor/22x22/apps/firefox.png
-%{_datadir}/icons/hicolor/24x24/apps/firefox.png
-%{_datadir}/icons/hicolor/256x256/apps/firefox.png
-%{_datadir}/icons/hicolor/32x32/apps/firefox.png
-%{_datadir}/icons/hicolor/48x48/apps/firefox.png
-%{_datadir}/icons/hicolor/symbolic/apps/firefox-symbolic.svg
+%{_datadir}/icons/hicolor/16x16/apps/%{name}.png
+%{_datadir}/icons/hicolor/22x22/apps/%{name}.png
+%{_datadir}/icons/hicolor/24x24/apps/%{name}.png
+%{_datadir}/icons/hicolor/256x256/apps/%{name}.png
+%{_datadir}/icons/hicolor/32x32/apps/%{name}.png
+%{_datadir}/icons/hicolor/48x48/apps/%{name}.png
+%{_datadir}/icons/hicolor/symbolic/apps/%{name}-symbolic.svg
 %if %{enable_mozilla_crashreporter}
 %{mozappdir}/crashreporter
 %{mozappdir}/crashhelper
@@ -1189,6 +1231,13 @@ fi
 #---------------------------------------------------------------------
 
 %changelog
+* Mon Dec 07 2026 Abhishek Sharma <abhishekcs@protonmail.com> - 163.0-0.1.b1
+- Update to 163.0b1 as firefox-shstk, with CET shadow stacks enabled
+- Use the in-tree NSS, NSPR and libvpx, with patches for CET notes
+- Keep -fcf-protection and pass the compiler flags to the assembler
+- Enable --enable-js-hardware-shadow-stack
+- Allow map_shadow_stack in the sandbox
+
 * Fri Dec 04 2026 Martin Stransky <stransky@redhat.com> - 162.0-1
 - Update to latest upstream (162.0)
 

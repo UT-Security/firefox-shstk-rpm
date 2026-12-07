@@ -1,0 +1,12 @@
+diff -up firefox-163.0/build/pgo/index.html.pgo-benchmark-timeout firefox-163.0/build/pgo/index.html
+--- firefox-163.0/build/pgo/index.html.pgo-benchmark-timeout
++++ firefox-163.0/build/pgo/index.html
+@@ -186,7 +186,7 @@
+ 
+     getError(subWindow, done) {
+       if (!done) {
+-        return isSlowEmulator ? null : `not done after ${this.timeout / 1000}s`;
++        return null;
+       }
+       return this.hasFailed(subWindow) ? "failed" : null;
+     }

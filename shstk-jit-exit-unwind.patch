@@ -1,0 +1,45 @@
+From 36808f80f2cf3aa79a8eb8ba3c0eff6d2a846c2c Mon Sep 17 00:00:00 2001
+From: Abhishek Sharma <abhishekcs@protonmail.com>
+Date: Mon, 7 Dec 2026 13:10:18 -0600
+Subject: [PATCH] Bug 2102461 - Unwind the main shadow stack before switching
+ to a continuation stack in the exception tail. r=rhunt!
+
+Since JIT exits can run on JSPI continuation stacks, a JS callee that throws
+while running on the main stack may leave stale entries on main shadow stack
+when the exception tail switches to the continuation stack with the catch handler.
+
+The exception tail now first unwinds the main shadow stack to
+rfe->baseHandlers->returnTarget.shadowStackPointer before switching so that
+the restore token is where the next switch back to the main stack expects it.
+---
+ js/src/jit/x64/MacroAssembler-x64.cpp | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/js/src/jit/x64/MacroAssembler-x64.cpp b/js/src/jit/x64/MacroAssembler-x64.cpp
+index ebab99a83855..6b7be507468b 100644
+--- a/js/src/jit/x64/MacroAssembler-x64.cpp
++++ b/js/src/jit/x64/MacroAssembler-x64.cpp
+@@ -803,6 +803,20 @@ void MacroAssemblerX64::handleFailureWithHandlerTail(
+   // restore token that was left when we last switched away from it.
+   loadPtr(Address(rsp, ResumeFromException::offsetOfShadowStackSwitchPointer()),
+           rax);
++#  ifdef ENABLE_WASM_JSPI
++  // If the exception was thrown on the main stack from a JIT exit, the main
++  // shadow stack may be below where it was last switched away from. Unwind it
++  // back to rfe->baseHandlers->returnTarget.shadowStackPointer first, so that
++  // we leave a restore token where the next switch back expects.
++  Label noShadowStackSwitch;
++  asMasm().branchTestPtr(Assembler::Zero, rax, rax, &noShadowStackSwitch);
++  loadPtr(Address(rsp, ResumeFromException::offsetOfBaseHandlers()), rcx);
++  loadPtr(Address(rcx, offsetof(wasm::Handlers, returnTarget) +
++                           offsetof(wasm::SwitchTarget, shadowStackPointer)),
++          rcx);
++  unwindToShadowStackPtr(rcx, rdx);
++  bind(&noShadowStackSwitch);
++#  endif
+   switchToShadowStackPtr(rax);
+   loadPtr(Address(rsp, ResumeFromException::offsetOfShadowStackPointer()), rax);
+   unwindToShadowStackPtr(rax, rcx);
+-- 
+2.46.1
+

@@ -1,0 +1,88 @@
+diff --git a/security/nss/lib/freebl/arcfour-amd64-gas.s b/security/nss/lib/freebl/arcfour-amd64-gas.S
+rename from security/nss/lib/freebl/arcfour-amd64-gas.s
+rename to security/nss/lib/freebl/arcfour-amd64-gas.S
+--- a/security/nss/lib/freebl/arcfour-amd64-gas.s
++++ b/security/nss/lib/freebl/arcfour-amd64-gas.S
+@@ -1,9 +1,13 @@
+ # This Source Code Form is subject to the terms of the Mozilla Public
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
++#if defined(__ELF__) && defined(__CET__)
++#include <cet.h>
++#endif
++
+ # ** ARCFOUR implementation optimized for AMD64.
+ # **
+ # ** The throughput achieved by this code is about 320 MBytes/sec, on
+ # ** a 1.8 GHz AMD Opteron (rev C0) processor.
+ 
+diff --git a/security/nss/lib/freebl/freebl_base.gypi b/security/nss/lib/freebl/freebl_base.gypi
+--- a/security/nss/lib/freebl/freebl_base.gypi
++++ b/security/nss/lib/freebl/freebl_base.gypi
+@@ -61,11 +61,11 @@
+   'conditions': [
+     [ 'OS=="linux" or OS=="android"', {
+       'conditions': [
+         [ 'target_arch=="x64"', {
+           'sources': [
+-            'arcfour-amd64-gas.s',
++            'arcfour-amd64-gas.S',
+             'mpi/mpi_amd64.c',
+             'mpi/mpi_amd64_common.S',
+             'mpi/mp_comba.c',
+           ],
+         }],
+diff --git a/security/nss/lib/freebl/intel-aes.S b/security/nss/lib/freebl/intel-aes.S
+--- a/security/nss/lib/freebl/intel-aes.S
++++ b/security/nss/lib/freebl/intel-aes.S
+@@ -1,9 +1,13 @@
+ /* This Source Code Form is subject to the terms of the Mozilla Public
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++#if defined(__ELF__) && defined(__CET__)
++#include <cet.h>
++#endif
++
+ 	.text
+ 
+ #define IV_OFFSET 256
+ 
+ /*
+diff --git a/security/nss/lib/freebl/intel-gcm.S b/security/nss/lib/freebl/intel-gcm.S
+--- a/security/nss/lib/freebl/intel-gcm.S
++++ b/security/nss/lib/freebl/intel-gcm.S
+@@ -3,10 +3,14 @@
+ # Mozilla Public License, v. 2.0. You can obtain one at http:         
+ # //mozilla.org/MPL/2.0/. 
+ ################################################################################
+ # Copyright(c) 2012, Intel Corp.
+ 
++#if defined(__ELF__) && defined(__CET__)
++#include <cet.h>
++#endif
++
+ #if defined(DARWIN)
+ # define cdecl(s) _##s
+ #else
+ # define cdecl(s) s
+ #endif
+diff --git a/security/nss/lib/freebl/mpi/mpi_amd64_common.S b/security/nss/lib/freebl/mpi/mpi_amd64_common.S
+--- a/security/nss/lib/freebl/mpi/mpi_amd64_common.S
++++ b/security/nss/lib/freebl/mpi/mpi_amd64_common.S
+@@ -1,9 +1,13 @@
+ # This Source Code Form is subject to the terms of the Mozilla Public
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
++#if defined(__ELF__) && defined(__CET__)
++#include <cet.h>
++#endif
++
+ 
+ # ------------------------------------------------------------------------
+ #
+ #  Implementation of s_mpv_mul_set_vec which exploits
+ #  the 64X64->128 bit  unsigned multiply instruction.
+
